@@ -1,6 +1,6 @@
 {
   "name": "xunxi",
-  "version": "0.1.0-dev",
+  "version": "0.1.1-dev",
   "private": false,
   "description": "Xunxi（Xunxi）—— 个人桌面 AI 伴侣：事件驱动大脑 + 可插拔身体。",
   "type": "module",

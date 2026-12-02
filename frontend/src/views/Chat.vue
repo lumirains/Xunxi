@@ -364,34 +364,55 @@ function onNoteClick(): void {
 <template>
   <div class="chat-page">
     <div class="chat-head">
-      <p
-        class="head-note"
-        :class="{ err: loadError || sendError || uploadError }"
-        @click="onNoteClick"
-      >
-        <template v-if="loadError">历史加载失败：{{ loadError }}</template>
-        <template v-else-if="sendError">发送失败：{{ sendError }}</template>
-        <template v-else-if="voiceIsError">{{ voiceNote }}（点击清除）</template>
-        <template v-else-if="voiceNote">{{ voiceNote }}</template>
-        <template v-else-if="uploadError">{{ uploadError }}（点击清除）</template>
-        <template v-else-if="loading">读取中…</template>
-        <template v-else-if="uploading">图片上传中…</template>
-        <template v-else>
-          {{ entries.length }} 条 · {{ sseState === 'connected' ? '实时已连接' : '实时重连中…' }}
-        </template>
-      </p>
+      <div class="chat-peer">
+        <div class="peer-avatar-wrap">
+          <img class="peer-avatar" :src="avatarSrc" :alt="botName" width="38" height="38" />
+          <button
+            type="button"
+            class="conn-dot"
+            :class="sseState"
+            :title="connTitle"
+            aria-label="连接状态（点击重连）"
+            @click="reconnect"
+          ></button>
+        </div>
+        <div class="peer-meta">
+          <div class="peer-title-row">
+            <span class="peer-name">{{ botName }}</span>
+            <span class="peer-badge">静聆陪伴</span>
+          </div>
+          <p
+            class="head-note"
+            :class="{ err: loadError || sendError || uploadError }"
+            @click="onNoteClick"
+          >
+            <template v-if="loadError">历史加载失败：{{ loadError }}</template>
+            <template v-else-if="sendError">发送失败：{{ sendError }}</template>
+            <template v-else-if="voiceIsError">{{ voiceNote }}（点击清除）</template>
+            <template v-else-if="voiceNote">{{ voiceNote }}</template>
+            <template v-else-if="uploadError">{{ uploadError }}（点击清除）</template>
+            <template v-else-if="loading">读取中…</template>
+            <template v-else-if="uploading">图片上传中…</template>
+            <template v-else>
+              {{ sseState === 'connected' ? '在线 · 实时连接' : sseState === 'offline' ? '实时连接已离线' : '实时重连中…' }} · {{ entries.length }} 条对话
+            </template>
+          </p>
+        </div>
+      </div>
+
       <div class="head-actions">
-        <!-- S2 设计稿二：三态连接状态点（绿=连接/琥珀=重连中/灰=离线），
-             点击=手动重连一次（原「刷新」按钮与常亮琥珀「黄点」已移除——
-             SSE 自动重连 + 断线恢复补拉已覆盖刷新语义；"N 条"计数保留在左侧） -->
         <button
           type="button"
-          class="conn-dot"
-          :class="sseState"
-          :title="connTitle"
-          aria-label="连接状态（点击重连）"
-          @click="reconnect"
-        ></button>
+          class="btn call-pill-btn"
+          :disabled="!voiceGateOk"
+          :title="phoneTitle"
+          @click="openCall"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M7.1 3.6c.5 0 .9.3 1 .8l.7 3c.1.4 0 .8-.3 1.1L6.9 10c1 2.2 2.9 4.1 5.1 5.1l1.5-1.6c.3-.3.7-.4 1.1-.3l3 .7c.5.1.8.5.8 1v3.1c0 .6-.5 1-1 1C9.4 19 5 14.6 5 6.6c0-.5.4-1 1-1h1.1z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          </svg>
+          <span>{{ voiceGateOk ? '语音通话' : phoneLabel }}</span>
+        </button>
       </div>
     </div>
 
@@ -628,12 +649,22 @@ function onNoteClick(): void {
     <transition name="mask-fade">
       <div v-if="callState !== 'idle'" class="call-mask" role="dialog" aria-label="语音通话">
         <div class="call-card">
+          <div class="call-stage-top">
+            <span class="call-live-pill" :class="{ live: callState === 'connected' }">
+              <i class="call-live-dot" aria-hidden="true"></i>
+              <span>{{ statusText }}</span>
+              <span v-if="callState === 'connected'" class="call-dur">{{ callDurText }}</span>
+            </span>
+          </div>
+
           <div class="call-peer">
-            <img class="call-avatar" :src="avatarSrc" alt="" aria-hidden="true" />
+            <div class="call-halo" :class="{ live: callState === 'connected' }">
+              <span class="call-ring r1" aria-hidden="true"></span>
+              <span class="call-ring r2" aria-hidden="true"></span>
+              <img class="call-avatar" :src="avatarSrc" alt="" aria-hidden="true" />
+            </div>
             <p class="call-name">{{ botName }}</p>
-            <p class="call-status" :class="{ live: callState === 'connected' }">
-              {{ statusText }}<template v-if="callState === 'connected'"> · {{ callDurText }}</template>
-            </p>
+            <p class="call-tagline">你的私人心境伴侣 · 专注倾听</p>
           </div>
 
           <!-- V3 产品红线（design §6.5 / night-plan §2-T5.3）：常开麦明示文案——
@@ -657,39 +688,47 @@ function onNoteClick(): void {
           <p v-if="callHint" class="call-hint" @click="callHint = ''">{{ callHint }}</p>
           <p v-if="callError" class="call-err">{{ callError }}</p>
 
-          <!-- W1 语音回复快捷开关：voice.tts.enabled 即时保存；生效时点（下一句起）见 callHint -->
-          <button
-            v-if="callState === 'connected'"
-            class="call-voice-toggle"
-            type="button"
-            :disabled="voiceReplyBusy"
-            @click="toggleCallVoiceReply"
-          >{{ voiceCfg?.tts?.enabled !== false ? '她的语音：开 · 点此改文字' : '她的语音：文字 · 点此恢复' }}</button>
-
           <!-- 文字输入 → 她说话（V2 唯一输入面；接通后才可发） -->
           <form v-if="callState === 'connected'" class="call-input-row" @submit.prevent="submitCall">
             <input
               v-model="callDraft"
               class="call-input"
               type="text"
-              placeholder="打字跟她说…"
+              placeholder="也可以轻声打字跟她说…"
               autocomplete="off"
             />
             <button class="call-send" type="submit" :disabled="!callDraft.trim()">发送</button>
           </form>
 
-          <button
-            v-if="callState === 'ended'"
-            class="call-dismiss"
-            type="button"
-            @click="dismiss"
-          >知道了</button>
-          <button
-            v-else
-            class="call-hangup"
-            type="button"
-            @click="hangup"
-          >{{ callState === 'connected' ? '挂断' : '取消' }}</button>
+          <!-- 底部悬浮控制坞 -->
+          <div class="call-dock">
+            <!-- W1 语音回复快捷开关 -->
+            <button
+              v-if="callState === 'connected'"
+              class="call-voice-toggle"
+              type="button"
+              :disabled="voiceReplyBusy"
+              @click="toggleCallVoiceReply"
+            >{{ voiceCfg?.tts?.enabled !== false ? '她的语音：开' : '她的语音：文字' }}</button>
+
+            <button
+              v-if="callState === 'ended'"
+              class="call-dismiss"
+              type="button"
+              @click="dismiss"
+            >回到文字对话</button>
+            <button
+              v-else
+              class="call-hangup"
+              type="button"
+              @click="hangup"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.5 14.5c4.5-4 10.5-4 15 0l1.5 1.5c.4.4.4 1 0 1.4l-2.1 2.1c-.4.4-1 .4-1.4 0l-1.9-1.9c-.3-.3-.4-.7-.3-1.1l.4-1.4c-2.4-.7-5-.7-7.4 0l.4 1.4c.1.4 0 .8-.3 1.1l-1.9 1.9c-.4.4-1 .4-1.4 0L3 17.4c-.4-.4-.4-1 0-1.4l1.5-1.5Z" fill="currentColor"/>
+              </svg>
+              <span>{{ callState === 'connected' ? '挂断通话' : '取消呼叫' }}</span>
+            </button>
+          </div>
         </div>
       </div>
     </transition>
@@ -707,7 +746,7 @@ function onNoteClick(): void {
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 10px;
   min-height: 0;
 }
 
@@ -718,40 +757,106 @@ function onNoteClick(): void {
   justify-content: space-between;
   gap: var(--space-2);
   width: 100%;
-  /* S2 设计稿五：阅读型页主列 1040（chat 在列；原「灯下」信笺 700px 被
-     2026-11-17 拍板的设计稿五分级覆盖——偏差登记 handoff §10-14） */
   max-width: 1040px;
   margin: 0 auto;
+  padding: 10px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.chat-peer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.peer-avatar-wrap {
+  position: relative;
+  flex: none;
+}
+
+.peer-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  border: 1px solid var(--line);
+}
+
+.peer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.peer-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.peer-name {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 15.5px;
+  color: var(--ink-strong);
+}
+
+.peer-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warm-soft);
+  color: var(--warm);
+  font-size: 11px;
 }
 
 .head-note {
   margin: 0;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .head-note.err {
   color: var(--accent);
+  cursor: pointer;
 }
 
 .head-actions {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  flex: none;
 }
 
-/* ── 连接状态点（S2 设计稿二）：三态可点按钮替代原「刷新」+常亮黄点 ──
-   绿=连接 / 琥珀=重连中（脉冲）/ 灰=离线；hover 出"点击重连"提示（title） */
+.call-pill-btn {
+  padding: 6px 14px;
+  font-size: 12.5px;
+  background: var(--card-soft);
+}
+
+/* ── 连接状态点：贴在头像右下角的呼吸绿/琥珀/灰点，点击可重连 ── */
 .conn-dot {
   appearance: none;
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
   padding: 0;
-  width: 18px;
-  height: 18px;
+  width: 13px;
+  height: 13px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
-  border: none;
+  background: var(--card);
+  border: 1.5px solid var(--card);
+  border-radius: 50%;
   cursor: pointer;
 }
 
@@ -760,7 +865,7 @@ function onNoteClick(): void {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--line-strong);
+  background: var(--accent);
   animation: conn-pulse 1.4s infinite ease-in-out;
   transition: background 0.15s ease;
 }
@@ -829,31 +934,22 @@ function onNoteClick(): void {
   margin-top: 2px;
 }
 
-/* ── 时间标签：等宽 + 两侧细线（编辑式，不再是药丸） ──────── */
+/* ── 时间标签：温和药丸分隔 ──────── */
 .time-sep {
   display: flex;
   align-items: center;
-  gap: 12px;
   justify-content: center;
-  margin: 18px 0 10px;
-  color: var(--mist-3);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
+  margin: 18px 0 12px;
   user-select: none;
 }
 
-.time-sep::before,
-.time-sep::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  max-width: 120px;
-  background: var(--line);
-}
-
 .time-sep span {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--paper-soft);
+  border: 1px solid var(--line);
   font-family: var(--font-mono);
+  font-size: 10.5px;
   color: var(--mist-3);
   letter-spacing: 0.08em;
 }
@@ -863,32 +959,32 @@ function onNoteClick(): void {
   display: flex;
   align-items: flex-end;
   justify-content: flex-start;
-  padding: 4px 0;
+  padding: 5px 0;
 }
 
 .chat-row.is-grouped {
-  padding: 1px 0;
+  padding: 2px 0;
 }
 
 .chat-row.is-owner {
   justify-content: flex-end;
 }
 
-/* ── T6 通话回想条（design §8.2）：居中、细、带时长，非气泡——
-   视觉同 day-sep 的居中淡字语言（--mist-3/衬线/hairline --line），不占气泡版式 ── */
+/* ── T6 通话回想条（design §8.2）── */
 .call-recall-bar {
   max-width: 78%;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  margin: 2px 0;
-  padding: 7px 16px;
+  margin: 4px 0;
+  padding: 8px 18px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
+  background: var(--card-soft);
   color: var(--mist-3);
   font-family: var(--font-serif);
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.05em;
   line-height: 1.6;
   user-select: none;
@@ -907,30 +1003,28 @@ function onNoteClick(): void {
   white-space: pre-wrap;
 }
 
-/* ── 气泡：排版承担语义（衬线 = 她 / 无衬线 = 我 / 等宽 = 系统） ──
-   W1 加宽：78%→84%（阅读型主列 1040 内 ≈874px；原 78%≈811px） */
+/* ── 气泡：Stitch 暖纸卡片（她左·暖白卡 + 衬线 / 我右·柔和陶琥珀淡底 + 无衬线） ── */
 .bubble {
-  max-width: 84%;
+  max-width: min(82%, 680px);
   min-width: 48px;
-  padding: 8px 12px;
+  padding: 12px 16px;
   position: relative;
 }
 
-/* 汐（左侧）：陶土竖线 + 衬线，无卡面 —— 她的话直接落在纸上 */
+/* 汐（左侧）：温润纸面卡片 + 衬线 */
 .bubble-her {
-  border-radius: 0;
-  background: transparent;
-  border: none;
-  border-left: 2px solid var(--warm);
-  padding-left: 18px;
-}
-
-/* 浔（右侧）：卡片 + 无衬线 */
-.bubble-owner {
-  border-radius: 12px 12px 12px 3px;
+  border-radius: 18px 18px 18px 4px;
   background: var(--card);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
+}
+
+/* 我（右侧）：柔和琥珀暖底 + 无衬线 */
+.bubble-owner {
+  border-radius: 18px 18px 4px 18px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  box-shadow: 0 2px 10px -6px rgba(92, 70, 44, 0.16);
 }
 
 .bubble.pending {
@@ -1097,22 +1191,26 @@ function onNoteClick(): void {
   }
 }
 
-/* ── 输入区单卡：ChatDemo ChatInput wrapper 结构（token 化重绘）──── */
+/* ── 浮动输入胶囊（Stitch 设计同款）──── */
 .chat-input-block {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: 22px;
   background: var(--card);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-float);
   position: relative;   /* T7：「+」面板 absolute 锚点 */
   width: 100%;
-  /* S2 设计稿五：阅读型 1040（覆盖登记 §10-14） */
   max-width: 1040px;
   margin: 0 auto;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.chat-input-block:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
 
 /* 暂存区：已上传待发送图片缩略条 */
@@ -1443,7 +1541,7 @@ function onNoteClick(): void {
   opacity: 0;
 }
 
-/* ── T3 通话覆盖层（V2 前半场）：全屏遮罩 + 居中卡（纸张风 token 内）──── */
+/* ── T3 通话覆盖层（Stitch 柔光呼吸语音舞台）──── */
 .call-mask {
   position: fixed;
   inset: 0;
@@ -1451,79 +1549,172 @@ function onNoteClick(): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  backdrop-filter: blur(10px);
 }
 
 .call-card {
-  width: min(360px, calc(100vw - 48px));
-  padding: 28px 24px 24px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  width: min(460px, calc(100vw - 36px));
+  padding: 28px 26px 26px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
   background: var(--card);
-  box-shadow: 0 8px 32px color-mix(in srgb, var(--ink) 14%, transparent);
+  box-shadow: var(--shadow-float);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  position: relative;
+  overflow: hidden;
+}
+
+.call-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lamp);
+  pointer-events: none;
+}
+
+.call-card > * {
+  position: relative;
+}
+
+.call-stage-top {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.call-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.call-live-pill.live {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+
+.call-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.call-dur {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--accent);
 }
 
 .call-peer {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  margin: 6px 0 2px;
+}
+
+.call-halo {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.call-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.call-ring.r2 {
+  inset: 11px;
+  border-color: color-mix(in srgb, var(--warm) 30%, transparent);
+  background: color-mix(in srgb, var(--warm) 8%, transparent);
+}
+
+.call-halo.live .call-ring.r1 {
+  animation: halo-breathe 3s ease-in-out infinite;
+}
+
+.call-halo.live .call-ring.r2 {
+  animation: halo-breathe 3s ease-in-out 0.6s infinite;
+}
+
+@keyframes halo-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.07); opacity: 1; }
 }
 
 .call-avatar {
-  width: 64px;
-  height: 64px;
+  position: relative;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
-  border: 1px solid var(--line);
+  object-fit: cover;
+  border: 2px solid var(--card);
+  box-shadow: var(--ring);
 }
 
 .call-name {
-  margin: 0;
+  margin: 4px 0 0;
   font-family: var(--font-serif);
-  font-size: 18px;
+  font-weight: 600;
+  font-size: 24px;
+  letter-spacing: 0.12em;
   color: var(--ink-strong);
 }
 
-.call-status {
+.call-tagline {
   margin: 0;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
-.call-status.live {
-  color: var(--accent);
+  font-size: 12px;
+  color: var(--mist-3);
 }
 
 .call-resume {
   border: 1px solid var(--accent);
   border-radius: 999px;
-  background: transparent;
+  background: var(--accent-soft);
   color: var(--accent);
   font-size: 13px;
-  padding: 6px 16px;
+  padding: 7px 18px;
   cursor: pointer;
 }
 
 .call-fallback {
   width: 100%;
-  max-height: 180px;
+  max-height: 165px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
 }
 
 .call-fallback-line {
   margin: 0;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  font-size: 14px;
-  line-height: 1.5;
+  padding: 6px 10px;
+  border-left: 2px solid var(--warm);
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  line-height: 1.65;
   color: var(--ink);
 }
 
@@ -1532,6 +1723,7 @@ function onNoteClick(): void {
   font-size: 12px;
   color: var(--ink-2);
   cursor: pointer;
+  text-align: center;
 }
 
 /* V3 产品红线文案（design §6.5）：常开麦明示——小字常驻状态行下 */
@@ -1539,32 +1731,14 @@ function onNoteClick(): void {
   margin: 0;
   font-size: 11px;
   line-height: 1.5;
-  color: var(--ink-2);
-  opacity: 0.75;
+  color: var(--mist-3);
   text-align: center;
-}
-
-/* W1 语音回复快捷开关（覆盖层内）：细边幽灵钮，不动通话卡主结构 */
-.call-voice-toggle {
-  margin: 2px auto 0;
-  padding: 5px 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.call-voice-toggle:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .call-err {
   margin: 0;
   font-size: 12px;
-  color: #c0392b; /* 同 .chat-mic-btn.is-cancel 的取消红（无 --danger token） */
+  color: #c0392b;
 }
 
 .call-input-row {
@@ -1576,12 +1750,12 @@ function onNoteClick(): void {
 .call-input {
   flex: 1;
   min-width: 0;
-  padding: 8px 12px;
+  padding: 9px 14px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 999px;
   background: var(--paper);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .call-input:focus {
@@ -1590,12 +1764,12 @@ function onNoteClick(): void {
 }
 
 .call-send {
-  padding: 8px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  background: transparent;
+  padding: 8px 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
   color: var(--accent);
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -1604,24 +1778,74 @@ function onNoteClick(): void {
   cursor: default;
 }
 
+.call-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+}
+
+/* W1 语音回复快捷开关 */
+.call-voice-toggle {
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.call-voice-toggle:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.call-voice-toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .call-hangup {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 20px;
+  border-radius: 999px;
   border: none;
-  background: #c0392b; /* 取消红同源（.chat-mic-btn.is-cancel） */
+  background: #b8533e;
   color: #fff;
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  box-shadow: 0 4px 14px -4px rgba(184, 83, 62, 0.55);
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.call-hangup:hover {
+  background: #a34330;
+}
+
+.call-hangup:active {
+  transform: scale(0.97);
 }
 
 .call-dismiss {
-  padding: 8px 24px;
+  padding: 9px 24px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13.5px;
   cursor: pointer;
 }
 </style>

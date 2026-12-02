@@ -115,7 +115,7 @@ const memUseChat = ref(true)
 const memProvider = ref('')
 const memModel = ref('')
 const memInterval = ref(21600000)
-const writerMode = ref('model')
+const writerMode = ref('fixture')
 // W4 · embedding 注入全键（memory.embedding；缺省值与 DEFAULT_CONFIG 同值）
 const embEnabled = ref(false)
 const embProvider = ref('')
@@ -138,6 +138,7 @@ const transitionTtlMin = ref(90)
 const transitionMaxChars = ref(500)
 
 // ---- 分区 4 · 人设表单态 ----
+const personaUnified = ref(true)
 const botName = ref('')
 const ownerLabel = ref('对方')
 const selfNickname = ref('')
@@ -301,6 +302,7 @@ const voiceStatus = ref<VoiceStatusSnapshot | null>(null)
 // ---- 分区 9 · 工具与技能表单态（旧 renderToolsSection L1449 + /api/skills 开关）----
 const toolList = ref<ToolEntry[]>([])
 const toolsEnabled = ref(true)
+const toolsCrossChatSend = ref(false)
 const toolsCatEnabled = ref<Record<string, boolean>>({})
 const toolsOverride = ref<Record<string, boolean>>({})
 const expandedCats = ref<Record<string, boolean>>({ messaging: true })
@@ -340,12 +342,15 @@ const hasInactiveTools = computed(() =>
 )
 /** 单工具开关当前显示态（overrides 显式值 > 工具默认值 > true） */
 const toolChecked = (t: ToolEntry): boolean => {
-  const v = toolsOverride.value[String(t.id || '')]
+  const id = String(t.id || '')
+  if (id === 'send_to') return toolsCrossChatSend.value === true
+  const v = toolsOverride.value[id]
   if (typeof v === 'boolean') return v
   return t.defaultEnabled !== false
 }
 /** 单工具开关的依赖禁用（requiresVision/requiresSearch 未满足 → 禁用，旧 UI 同款） */
 const toolDepDisabled = (t: ToolEntry): boolean => {
+  if (String(t.id || '') === 'send_to') return false
   const c = cfg.value
   if (t.requiresVision && c?.api?.vision === false) return true
   if (t.requiresSearch && c?.webSearch?.enabled === false) return true
@@ -582,7 +587,7 @@ function hydrateFromConfig(): void {
   memProvider.value = String(mem.provider ?? '')
   memModel.value = String(mem.model ?? '')
   memInterval.value = Number(mem.consolidateMinIntervalMs ?? 21600000)
-  writerMode.value = String(mem.writer?.mode ?? 'model')
+  writerMode.value = String(mem.writer?.mode ?? 'fixture')
   // W4 · embedding 全键回填（gateMode 非法值按后端同款 fail-closed 口径落 always）
   const emb = mem.embedding || {}
   embEnabled.value = emb.enabled === true
@@ -608,6 +613,7 @@ function hydrateFromConfig(): void {
   transitionMaxChars.value = Number.isFinite(Number(trans.maxChars)) ? Number(trans.maxChars) : 500
 
   const per = c.persona || {}
+  personaUnified.value = c.personaUnified !== false
   botName.value = String(per.botName ?? '')
   ownerLabel.value = String(per.ownerLabel ?? '对方')
   selfNickname.value = String(per.selfNickname ?? '')
@@ -657,6 +663,7 @@ function hydrateFromConfig(): void {
 
   const tools = c.tools || {}
   toolsEnabled.value = tools.enabled !== false
+  toolsCrossChatSend.value = tools.crossChatSend === true
   const catOn: Record<string, boolean> = {}
   for (const cat of TOOL_CATEGORIES) catOn[cat.id] = tools.categories?.[cat.id] !== false
   toolsCatEnabled.value = catOn
@@ -848,6 +855,7 @@ async function saveAll(): Promise<void> {
       customRules: customRules.value,
       systemPromptOverride: sysPromptOverride.value,
     }
+    merged.personaUnified = personaUnified.value
     if (personaSourceId.value.startsWith('custom_')) {
       const idx = Number(personaSourceId.value.slice('custom_'.length))
       const list = ((c?.customPersonas || []) as Array<Record<string, unknown>>).map((p0) => ({ ...p0 }))
@@ -1242,7 +1250,7 @@ async function addSearchProvider(): Promise<void> {
 //   rowFloor/dateCollapse 等未收集键保持现值不丢）
 // ============================================================
 // ============================================================
-// 分区 4 · 人设（载荷照旧 saveConfig 'persona' 分支）
+// 分区 4 · 人设（载荷照旧 saveConfig 'persona' 分支；personaByChat 只读展示）
 // ============================================================
 function pickPersonaTemplate(): void {
   const tpl = templates.value.find((t) => t.id === personaPickId.value)
@@ -1300,6 +1308,8 @@ function hydratePersonaFrom(c: AppConfig | undefined): void {
   personaPickId.value = matched
   personaSourceId.value = matched   // 文本匹配兜底（无显式选择时）
 }
+
+// （personaByChat 只读展示已随 2026-11-21 所有者指令删除。）
 
 // ============================================================
 // （分区 5 聊天白名单已随 2026-11-21 所有者指令删除，allow/deny 配置键保留）
@@ -1513,7 +1523,7 @@ async function toggleVoiceEngine(kind: 'tts' | 'asr'): Promise<void> {
 
 // ============================================================
 // 分区 9 · 工具与技能（工具开关载荷照旧 saveConfig 'tools' 分支 L1471-1474 +
-//   07-settings-events.js L196-260：全局/分类/单工具开关；
+//   07-settings-events.js L196-260：全局/分类/单工具/跨会话发送，
 //   全部启用/恢复默认的 categories 用 __replace__ 整体替换清残留——
 //   overrides 同样用 __replace__（旧 UI 只对 categories 用了，overrides 漏了，
 //   deepMerge 下 {} 清不掉已有键，本页修正并记 drift）；技能开关复用
@@ -1525,6 +1535,7 @@ async function saveTools(patchTools: Record<string, unknown>, note = '已保存 
     if (r.config) cfg.value = r.config
     const tools = r.config?.tools || {}
     toolsEnabled.value = tools.enabled !== false
+    toolsCrossChatSend.value = tools.crossChatSend === true
     const catOn: Record<string, boolean> = {}
     for (const cat of TOOL_CATEGORIES) catOn[cat.id] = tools.categories?.[cat.id] !== false
     toolsCatEnabled.value = catOn
@@ -1536,6 +1547,10 @@ async function saveTools(patchTools: Record<string, unknown>, note = '已保存 
 function toggleTool(t: ToolEntry, checked: boolean): void {
   const id = String(t.id || '')
   if (!id) return
+  if (id === 'send_to') {
+    void saveTools({ crossChatSend: checked })
+    return
+  }
   void saveTools({ overrides: { [id]: checked } })
 }
 
@@ -2268,8 +2283,8 @@ onMounted(() => {
     <section id="sec-persona" class="card block">
       <h2 class="section-title">人设</h2>
       <div class="fields">
-        <!-- （统一人设开关与分会话人设展示已随 2026-11-21 所有者指令删除——
-             单用户自用无分会话配置；遗留配置键已随 2026-11-22 清理移除。） -->
+        <!-- （personaUnified 开关与分会话人设展示已随 2026-11-21 所有者指令删除——
+             单用户自用无分会话配置；config.personaUnified/personaByChat 键保留为遗留。） -->
 
         <label class="field">
           <span>选择人设（内置 + 自定义模板）</span>
@@ -2812,8 +2827,9 @@ onMounted(() => {
             </div>
           </div>
         </div>
-        <p v-if="hasInactiveTools" class="hint">
-          所属技能已停用的工具整组隐藏（与提示词口径一致）。
+        <p class="hint">
+          「跨会话发送」开关（send_to 工具）：目标须在白名单内。
+          {{ hasInactiveTools ? '所属技能已停用的工具整组隐藏（与提示词口径一致）。' : '' }}
         </p>
 
         <div class="sub-block">
@@ -2872,8 +2888,8 @@ onMounted(() => {
 
 <style scoped>
 .set-page {
-  /* S2 设计稿五：工具型页主列 1200（原 760——P1-5 大屏空白） */
   max-width: 1200px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -2886,11 +2902,11 @@ onMounted(() => {
   gap: var(--space-2);
 }
 
-/* ---- S2 设计稿五：左缘分区锚点导航（sticky）+ 保存状态徽标 ---- */
+/* ---- 左缘分区锚点导航（sticky）+ 保存状态徽标 ---- */
 .set-body {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: 20px;
 }
 
 .set-sections {
@@ -2898,38 +2914,43 @@ onMounted(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 18px;
 }
 
 .sec-nav {
   position: sticky;
-  top: 0;
+  top: 4px;
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  width: 92px;
-  padding: var(--space-1) 0;
+  gap: 4px;
+  width: 106px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
 }
 
 .sec-link {
   appearance: none;
-  padding: 3px 8px;
+  padding: 6px 10px;
   border: 1px solid transparent;
-  border-radius: var(--radius-card);
+  border-radius: 10px;
   background: transparent;
   color: var(--ink-2);
-  font-size: 11.5px;
-  line-height: 1.5;
-  letter-spacing: 0.04em;
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0.03em;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .sec-link:hover {
-  border-color: var(--line-strong);
+  background: var(--card-soft);
+  border-color: var(--line);
   color: var(--accent);
 }
 
@@ -2983,32 +3004,33 @@ onMounted(() => {
 }
 
 .block {
-  padding: var(--space-2);
+  padding: 20px 24px;
 }
 
 .fields {
   margin-top: var(--space-2);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .field > span,
 .field-label {
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
 .model-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .model-row input {
@@ -3026,12 +3048,13 @@ onMounted(() => {
 .field select,
 .field textarea {
   font-family: var(--font-sans);
-  font-size: 13px;
-  padding: 5px 8px;
+  font-size: 13.5px;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: var(--card);
+  border-radius: 12px;
+  background: var(--card-soft);
   color: var(--ink);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .field textarea {
@@ -3044,6 +3067,7 @@ onMounted(() => {
 .field textarea:focus {
   outline: none;
   border-color: var(--accent);
+  background: var(--card);
 }
 
 .field input:disabled {
@@ -3089,7 +3113,8 @@ onMounted(() => {
 .hint {
   margin: 0;
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.55;
 }
 
 .actions {
@@ -3111,15 +3136,16 @@ onMounted(() => {
 
 .sub-block {
   border-top: 1px solid var(--line);
-  padding-top: 10px;
+  padding-top: 14px;
+  margin-top: 4px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .sub-title {
   font-size: 15px;
-  color: var(--ink-2);
+  color: var(--ink-strong);
 }
 
 .subsys-rows {
@@ -3172,13 +3198,14 @@ onMounted(() => {
 /* ── 系统提示词只读查看器 ────────────────────────────────────────────── */
 .sys-prompt-view {
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--paper);
+  border-radius: 12px;
+  background: var(--card-soft);
   font-family: var(--font-mono);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.65;
+  color: var(--ink);
   white-space: pre-wrap;
   word-break: break-all;
   max-height: 420px;
@@ -3187,12 +3214,12 @@ onMounted(() => {
 
 /* ── W3 语音分区：组标题 / 密钥行 / 引擎状态卡 ─────────────────────────── */
 .voice-group-head {
-  margin: 10px 0 2px;
-  font-size: 12px;
+  margin: 12px 0 2px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--ink-strong);
   border-top: 1px dashed var(--line-strong);
-  padding-top: 10px;
+  padding-top: 12px;
 }
 
 .api-key-row {
@@ -3207,9 +3234,10 @@ onMounted(() => {
 }
 
 .voice-status {
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-soft);
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -3280,41 +3308,43 @@ onMounted(() => {
 /* 折叠块 */
 .fold {
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--card-soft);
+  padding: 10px 14px;
 }
 
 .fold summary {
   cursor: pointer;
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: 13px;
+  font-weight: 500;
 }
 
 .fold[open] summary {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 /* 价格表 / 模型管理 */
 .price-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .price-table th,
 .price-table td {
   border-bottom: 1px solid var(--line);
-  padding: 4px 6px;
+  padding: 6px 8px;
   text-align: left;
 }
 
 .price-table input {
-  width: 90px;
+  width: 96px;
   font-family: var(--font-sans);
   font-size: 12px;
-  padding: 3px 6px;
+  padding: 4px 8px;
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--card);
   color: var(--ink);
 }
@@ -3335,42 +3365,55 @@ onMounted(() => {
   flex: 1 1 200px;
   font-family: var(--font-sans);
   font-size: 13px;
-  padding: 4px 8px;
+  padding: 6px 10px;
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
+  border-radius: 10px;
   background: var(--card);
   color: var(--ink);
 }
 
 .mg-form {
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 10px;
+  border-radius: 14px;
+  background: var(--card);
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .mg-models {
   max-height: 220px;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 4px 8px;
+  border-radius: 12px;
+  background: var(--card);
+  padding: 6px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .mg-model-row {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .mg-model-row .hint {
   flex: 1 1 auto;
+}
+
+/* personaByChat 只读行 */
+.pbc-row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: 12px;
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 6px;
 }
 
 /* ── 分区 5-9 ── */
@@ -3378,8 +3421,9 @@ onMounted(() => {
 /* 工具分类折叠 */
 .tool-cat {
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 6px 10px;
+  border-radius: 14px;
+  background: var(--card-soft);
+  padding: 8px 12px;
 }
 
 .tool-cat-head {

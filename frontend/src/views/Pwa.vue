@@ -492,33 +492,49 @@ onUnmounted(() => {
 
 <template>
   <div class="pwa-shell" :class="{ 'kb-open': keyboardOpen }" :style="{ height: shellHeight }">
-    <!-- ── 顶部极简条：头像 + 名字 + 状态点 ── -->
+    <!-- ── 顶部极简条：头像 + 名字/状态 + 语音通话 + 晚安整理 ── -->
     <header class="pwa-top">
-        <div class="pwa-top-left">
+      <div class="pwa-top-left">
+        <div class="pwa-avatar-wrap">
           <img class="pwa-avatar" :src="avatarSrc" alt="" aria-hidden="true" />
-          <div class="pwa-top-info">
-            <h1 class="pwa-title">{{ botName }}</h1>
+          <button
+            type="button"
+            class="pwa-dot"
+            :class="{ on: sseState === 'connected', off: sseState === 'offline' }"
+            :title="dotTitle"
+            aria-label="连接状态（点击重连）"
+            @click="reconnect"
+          ></button>
+        </div>
+        <div class="pwa-top-info">
+          <h1 class="pwa-title">{{ botName }}</h1>
           <span
             class="pwa-status-text"
             :class="{ on: sseState === 'connected', off: sseState === 'offline' }"
-          >{{ sseState === 'connected' ? '在线' : sseState === 'offline' ? '离线' : '连接中…' }}</span>
+          >{{ sseState === 'connected' ? '醒着 · 实时连接' : sseState === 'offline' ? '已离线' : '连接中…' }}</span>
         </div>
       </div>
-      <button
-        class="pwa-goodnight"
-        type="button"
-        :disabled="eveningLoading"
-        title="整理今晚的记忆卡与日记"
-        @click="runGoodnight"
-      >{{ eveningLoading ? '整理中…' : '🌙 晚安整理' }}</button>
-      <button
-        type="button"
-        class="pwa-dot"
-        :class="{ on: sseState === 'connected', off: sseState === 'offline' }"
-        :title="dotTitle"
-        aria-label="连接状态（点击重连）"
-        @click="reconnect"
-      ></button>
+      <div class="pwa-top-actions">
+        <button
+          class="pwa-top-call"
+          type="button"
+          :disabled="!voiceGateOk"
+          :title="phoneTitle"
+          :aria-label="phoneTitle"
+          @click="openCall"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M7.1 3.6c.5 0 .9.3 1 .8l.7 3c.1.4 0 .8-.3 1.1L6.9 10c1 2.2 2.9 4.1 5.1 5.1l1.5-1.6c.3-.3.7-.4 1.1-.3l3 .7c.5.1.8.5.8 1v3.1c0 .6-.5 1-1 1C9.4 19 5 14.6 5 6.6c0-.5.4-1 1-1h1.1z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button
+          class="pwa-goodnight"
+          type="button"
+          :disabled="eveningLoading"
+          title="整理今晚的记忆卡与日记"
+          @click="runGoodnight"
+        >{{ eveningLoading ? '整理中…' : '🌙 晚安整理' }}</button>
+      </div>
     </header>
 
     <!-- 晚安整理结果（S2 设计稿六：常驻三段明细，点按清除） -->
@@ -787,12 +803,22 @@ onUnmounted(() => {
     <transition name="note-fade">
       <div v-if="callState !== 'idle'" class="call-mask" role="dialog" aria-label="语音通话">
         <div class="call-card">
+          <div class="call-stage-top">
+            <span class="call-live-pill" :class="{ live: callState === 'connected' }">
+              <i class="call-live-dot" aria-hidden="true"></i>
+              <span>{{ statusText }}</span>
+              <span v-if="callState === 'connected'" class="call-dur">{{ callDurText }}</span>
+            </span>
+          </div>
+
           <div class="call-peer">
-            <img class="call-avatar" :src="avatarSrc" alt="" aria-hidden="true" />
+            <div class="call-halo" :class="{ live: callState === 'connected' }">
+              <span class="call-ring r1" aria-hidden="true"></span>
+              <span class="call-ring r2" aria-hidden="true"></span>
+              <img class="call-avatar" :src="avatarSrc" alt="" aria-hidden="true" />
+            </div>
             <p class="call-name">{{ botName }}</p>
-            <p class="call-status" :class="{ live: callState === 'connected' }">
-              {{ statusText }}<template v-if="callState === 'connected'"> · {{ callDurText }}</template>
-            </p>
+            <p class="call-tagline">你的私人心境伴侣 · 专注倾听</p>
           </div>
 
           <!-- V3 产品红线（design §6.5 / night-plan §2-T5.3）：常开麦明示文案——
@@ -816,15 +842,6 @@ onUnmounted(() => {
           <p v-if="callHint" class="call-hint" @click="callHint = ''">{{ callHint }}</p>
           <p v-if="callError" class="call-err">{{ callError }}</p>
 
-          <!-- W1 语音回复快捷开关：voice.tts.enabled 即时保存；生效时点（下一句起）见 callHint -->
-          <button
-            v-if="callState === 'connected'"
-            class="call-voice-toggle"
-            type="button"
-            :disabled="voiceReplyBusy"
-            @click="toggleCallVoiceReply"
-          >{{ voiceCfg?.tts?.enabled !== false ? '她的语音：开 · 点此改文字' : '她的语音：文字 · 点此恢复' }}</button>
-
           <!-- 文字输入 → 她说话（V2 唯一输入面；接通后才可发） -->
           <form v-if="callState === 'connected'" class="call-input-row" @submit.prevent="submitCall">
             <input
@@ -837,18 +854,29 @@ onUnmounted(() => {
             <button class="call-send" type="submit" :disabled="!callDraft.trim()">发送</button>
           </form>
 
-          <button
-            v-if="callState === 'ended'"
-            class="call-dismiss"
-            type="button"
-            @click="dismiss"
-          >知道了</button>
-          <button
-            v-else
-            class="call-hangup"
-            type="button"
-            @click="hangup"
-          >{{ callState === 'connected' ? '挂断' : '取消' }}</button>
+          <div class="call-dock">
+            <!-- W1 语音回复快捷开关：voice.tts.enabled 即时保存；生效时点（下一句起）见 callHint -->
+            <button
+              v-if="callState === 'connected'"
+              class="call-voice-toggle"
+              type="button"
+              :disabled="voiceReplyBusy"
+              @click="toggleCallVoiceReply"
+            >{{ voiceCfg?.tts?.enabled !== false ? '她的语音：开' : '她的语音：文字' }}</button>
+
+            <button
+              v-if="callState === 'ended'"
+              class="call-dismiss"
+              type="button"
+              @click="dismiss"
+            >回到文字对话</button>
+            <button
+              v-else
+              class="call-hangup"
+              type="button"
+              @click="hangup"
+            >{{ callState === 'connected' ? '挂断通话' : '取消' }}</button>
+          </div>
         </div>
       </div>
     </transition>
@@ -875,33 +903,38 @@ onUnmounted(() => {
   padding-bottom: 0;
 }
 
-/* ── 顶部栏：头像 + 名字/状态 + 连接点 ─────────────────────── */
+/* ── 顶部栏：毛玻璃暖纸 + 头像 + 名字/状态 + 通话/晚安胶囊 ─────────────────────── */
 .pwa-top {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 10px var(--space-2);
   border-bottom: 1px solid var(--line);
-  background: var(--paper);
-  /* 顶栏轻微加深，视觉分层 */
-  box-shadow: 0 1px 0 var(--line);
+  background: color-mix(in srgb, var(--paper) 90%, var(--card));
+  backdrop-filter: blur(10px);
 }
 
 .pwa-top-left {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
-/* 圆形头像（画稿标识「圆徽章」：透明底圆形 PNG，裁到可见圆；带一圈琥珀细光） */
+.pwa-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* 圆形头像 */
 .pwa-avatar {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   object-fit: cover;
   display: block;
-  flex-shrink: 0;
   user-select: none;
   pointer-events: none;
   box-shadow: var(--ring);
@@ -911,16 +944,17 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  min-width: 0;
 }
 
 /* 她：名字用陶土（--warm） */
 .pwa-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 16.5px;
+  font-weight: 600;
   color: var(--warm);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   line-height: 1.2;
 }
 
@@ -933,7 +967,7 @@ onUnmounted(() => {
 }
 
 .pwa-status-text.on {
-  color: var(--olive); /* 苔绿 = 正向/在线 */
+  color: var(--olive);
 }
 
 .pwa-status-text.off {
@@ -941,20 +975,22 @@ onUnmounted(() => {
   opacity: 0.65;
 }
 
-/* 连接状态点（右上角辅助视觉）——S2 设计稿二：按钮化，点击=手动重连一次 */
+/* 连接状态点：贴在头像右下角，点击可手动重连 */
 .pwa-dot {
   appearance: none;
-  padding: 10px;
-  margin: -10px;
-  width: 28px;
-  height: 28px;
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  padding: 0;
+  width: 14px;
+  height: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
-  border: none;
+  background: var(--card);
+  border: 1.5px solid var(--card);
+  border-radius: 50%;
   cursor: pointer;
-  flex-shrink: 0;
   touch-action: manipulation;
 }
 
@@ -963,21 +999,53 @@ onUnmounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--line-strong);
+  background: var(--accent);
   animation: dot-pulse 1.4s infinite ease-in-out;
 }
 
-/* 晚安整理按钮（2026-11-15）：顶栏右侧轻量胶囊——底色 token 卡面/细线描边，
-   与顶栏头像信息并排；disabled 整理中降透明度。不引新设计元素（对齐 Pwa 既有口径）。 */
+.pwa-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pwa-top-call {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.pwa-top-call:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pwa-top-call:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* 晚安整理按钮 */
 .pwa-goodnight {
   appearance: none;
   border: 1px solid var(--line-strong);
-  background: var(--card, transparent);
-  color: var(--text);
+  background: var(--card);
+  color: var(--ink);
   font: inherit;
   font-size: 12px;
   line-height: 1;
-  padding: 6px 10px;
+  padding: 7px 11px;
   border-radius: 999px;
   cursor: pointer;
   flex-shrink: 0;
@@ -1105,31 +1173,22 @@ onUnmounted(() => {
   margin-top: 2px;
 }
 
-/* ── 时间标签：等宽 + 两侧细线（编辑式） ───────────────────── */
+/* ── 时间标签：温和药丸分隔 ───────────────────── */
 .time-sep {
   display: flex;
   align-items: center;
-  gap: 12px;
   justify-content: center;
   margin: 16px 0 10px;
-  color: var(--mist-3);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
   user-select: none;
 }
 
-.time-sep::before,
-.time-sep::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  max-width: 90px;
-  background: var(--line);
-}
-
 .time-sep span {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--paper-soft);
+  border: 1px solid var(--line);
   font-family: var(--font-mono);
+  font-size: 10.5px;
   color: var(--mist-3);
   letter-spacing: 0.08em;
 }
@@ -1140,30 +1199,30 @@ onUnmounted(() => {
   align-items: flex-end;
   gap: 8px;
   justify-content: flex-start;
-  padding: 2px 0;
+  padding: 4px 0;
 }
 
 /* 连续消息（同一发言者）：间距缩小 */
 .chat-row.is-grouped {
-  padding: 1px 0;
+  padding: 1.5px 0;
 }
 
 .chat-row.is-owner {
   justify-content: flex-end;
 }
 
-/* ── T6 通话回想条（design §8.2）：居中、细、带时长，非气泡——
-   与 day-sep 同款居中淡字语言（--mist-3/衬线/hairline --line），移动端窄幅 ── */
+/* ── T6 通话回想条（design §8.2）── */
 .call-recall-bar {
   max-width: 86%;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  margin: 2px 0;
+  margin: 3px 0;
   padding: 7px 14px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
+  background: var(--card-soft);
   color: var(--mist-3);
   font-family: var(--font-serif);
   font-size: 11.5px;
@@ -1185,30 +1244,28 @@ onUnmounted(() => {
   white-space: pre-wrap;
 }
 
-/* ── 气泡：排版承担语义（衬线 = 她 / 无衬线 = 我） ───────────
-   W1 加宽：76%→88%（移动端仍在 100% 内；原 76% 略窄） */
+/* ── 气泡：Stitch 暖纸卡片（她左·暖白卡 + 衬线 / 我右·柔和琥珀底 + 无衬线） ── */
 .bubble {
-  max-width: 88%;
+  max-width: 86%;
   min-width: 48px;
-  padding: 9px 13px;
+  padding: 11px 14px;
   position: relative;
 }
 
-/* 汐（左侧）：陶土竖线 + 衬线，无卡面 */
+/* 汐（左侧）：温润纸面卡片 + 衬线 */
 .bubble-her {
-  border-radius: 0;
-  background: transparent;
-  border: none;
-  border-left: 2px solid var(--warm);
-  padding-left: 13px;
-}
-
-/* 浔（右侧）：卡片 + 无衬线 */
-.bubble-owner {
-  border-radius: 12px 12px 12px 3px;
+  border-radius: 18px 18px 18px 4px;
   background: var(--card);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
+}
+
+/* 我（右侧）：柔和琥珀暖底 + 无衬线 */
+.bubble-owner {
+  border-radius: 18px 18px 4px 18px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  box-shadow: 0 2px 10px -6px rgba(92, 70, 44, 0.16);
 }
 
 .bubble.pending {
@@ -1485,15 +1542,18 @@ onUnmounted(() => {
   background: var(--line);
 }
 
-/* ── 输入区 ─────────────────────────────────────────────── */
+/* ── 悬浮拇指输入坞（Stitch 移动端设计）──── */
 .pwa-input-row {
   flex: none;
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 8px var(--space-2) calc(8px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--line);
-  background: var(--paper);
+  margin: 4px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--card);
+  box-shadow: var(--shadow-float);
   position: relative;   /* T7：「+」面板 absolute 锚点 */
 }
 
@@ -1727,29 +1787,79 @@ onUnmounted(() => {
   background: var(--ink-strong);
 }
 
-/* ── T3 通话覆盖层（V2 前半场）：全屏遮罩 + 居中卡（纸张风 token 内；
-   与 Chat.vue 同实现同视觉，PWA 侧加大触摸目标）──────────────────── */
+/* ── T3 通话覆盖层（Stitch 柔光呼吸语音舞台）──────────────────── */
 .call-mask {
   position: fixed;
   inset: 0;
-  z-index: 100; /* 高于提示条/输入区（z-index:5 既有先例），低于 AuthOverlay App 级浮层 */
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: center;
   background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(10px);
 }
 
 .call-card {
-  width: min(360px, calc(100vw - 40px));
-  padding: 28px 24px 24px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  width: min(380px, calc(100vw - 32px));
+  padding: 24px 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
   background: var(--card);
-  box-shadow: 0 8px 32px color-mix(in srgb, var(--ink) 14%, transparent);
+  box-shadow: var(--shadow-float);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  position: relative;
+  overflow: hidden;
+}
+
+.call-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lamp);
+  pointer-events: none;
+}
+
+.call-card > * {
+  position: relative;
+}
+
+.call-stage-top {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.call-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.call-live-pill.live {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+
+.call-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.call-dur {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--accent);
 }
 
 .call-peer {
@@ -1759,34 +1869,71 @@ onUnmounted(() => {
   gap: 6px;
 }
 
+.call-halo {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.call-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.call-ring.r2 {
+  inset: 10px;
+  border-color: color-mix(in srgb, var(--warm) 30%, transparent);
+  background: color-mix(in srgb, var(--warm) 8%, transparent);
+}
+
+.call-halo.live .call-ring.r1 {
+  animation: pwa-halo 3s ease-in-out infinite;
+}
+
+.call-halo.live .call-ring.r2 {
+  animation: pwa-halo 3s ease-in-out 0.6s infinite;
+}
+
+@keyframes pwa-halo {
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.07); opacity: 1; }
+}
+
 .call-avatar {
+  position: relative;
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  border: 1px solid var(--line);
+  object-fit: cover;
+  border: 2px solid var(--card);
+  box-shadow: var(--ring);
 }
 
 .call-name {
-  margin: 0;
+  margin: 2px 0 0;
   font-family: var(--font-serif);
-  font-size: 18px;
+  font-weight: 600;
+  font-size: 21px;
+  letter-spacing: 0.1em;
   color: var(--ink-strong);
 }
 
-.call-status {
+.call-tagline {
   margin: 0;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
-.call-status.live {
-  color: var(--accent);
+  font-size: 11.5px;
+  color: var(--mist-3);
 }
 
 .call-resume {
   border: 1px solid var(--accent);
   border-radius: 999px;
-  background: transparent;
+  background: var(--accent-soft);
   color: var(--accent);
   font-size: 14px;
   padding: 10px 20px; /* ≥44px 触摸目标口径（T1-2c 同源） */
@@ -1795,20 +1942,24 @@ onUnmounted(() => {
 
 .call-fallback {
   width: 100%;
-  max-height: 200px;
+  max-height: 180px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
 }
 
 .call-fallback-line {
   margin: 0;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  padding: 6px 10px;
+  border-left: 2px solid var(--warm);
+  font-family: var(--font-serif);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--ink);
 }
 
@@ -1817,6 +1968,7 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--ink-2);
   cursor: pointer;
+  text-align: center;
 }
 
 /* V3 产品红线文案（design §6.5）：常开麦明示——小字常驻状态行下 */
@@ -1824,33 +1976,15 @@ onUnmounted(() => {
   margin: 0;
   font-size: 11px;
   line-height: 1.5;
-  color: var(--ink-2);
-  opacity: 0.75;
+  color: var(--mist-3);
   text-align: center;
-  padding: 0 12px;
-}
-
-/* W1 语音回复快捷开关（覆盖层内，与 Chat.vue 同款）：细边幽灵钮 */
-.call-voice-toggle {
-  margin: 2px auto 0;
-  padding: 5px 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.call-voice-toggle:disabled {
-  opacity: 0.5;
-  cursor: default;
+  padding: 0 8px;
 }
 
 .call-err {
   margin: 0;
   font-size: 12px;
-  color: #c0392b; /* 取消红同源（.pwa-mic.is-cancel 既有先例） */
+  color: #c0392b;
 }
 
 .call-input-row {
@@ -1862,12 +1996,12 @@ onUnmounted(() => {
 .call-input {
   flex: 1;
   min-width: 0;
-  padding: 10px 12px; /* ≥44px 触摸目标口径 */
+  padding: 10px 14px; /* ≥44px 触摸目标口径 */
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 999px;
   background: var(--paper);
   color: var(--ink);
-  font-size: 16px; /* iOS 聚焦自动放大阈值 16px：防软键盘顶起时缩放 */
+  font-size: 16px; /* iOS 聚焦自动放大阈值 16px */
 }
 
 .call-input:focus {
@@ -1878,10 +2012,10 @@ onUnmounted(() => {
 .call-send {
   flex: none;
   min-width: 44px;
-  padding: 10px 14px;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  background: transparent;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
   color: var(--accent);
   font-size: 14px;
   cursor: pointer;
@@ -1892,23 +2026,53 @@ onUnmounted(() => {
   cursor: default;
 }
 
-.call-hangup {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  border: none;
-  background: #c0392b; /* 取消红同源 */
-  color: #fff;
-  font-size: 13px;
+.call-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+}
+
+/* W1 语音回复快捷开关 */
+.call-voice-toggle {
+  padding: 9px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12.5px;
   cursor: pointer;
 }
 
+.call-voice-toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.call-hangup {
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: none;
+  background: #b8533e;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 4px 14px -4px rgba(184, 83, 62, 0.55);
+}
+
 .call-dismiss {
-  padding: 10px 28px;
+  padding: 10px 24px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  background: transparent;
-  color: var(--ink-2);
+  background: var(--card);
+  color: var(--ink);
   font-size: 14px;
   cursor: pointer;
 }

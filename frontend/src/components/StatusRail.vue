@@ -161,39 +161,54 @@ const sleepText = computed(() => {
 <template>
   <aside class="rail">
     <div class="now-card">
-      <h2 class="rail-title">{{ botName }} · 此刻</h2>
+      <div class="rail-head">
+        <span class="rail-eyebrow">COMPANION PRESENCE</span>
+        <span class="rail-live" :class="{ off: unreachable }">
+          <i class="live-dot" aria-hidden="true"></i>
+          {{ unreachable ? '离线' : '在席' }}
+        </span>
+      </div>
 
-      <!-- 她：头像 + 名字（陶土）+ 醒或睡 -->
+      <!-- 她：头像光晕 + 名字（陶土）+ 醒或睡胶囊 -->
       <div class="persona">
-        <img class="persona-avatar" :src="avatarSrc" :alt="botName" width="54" height="54" />
+        <div class="avatar-wrap">
+          <img class="persona-avatar" :src="avatarSrc" :alt="botName" width="60" height="60" />
+          <span class="presence-badge" :class="{ asleep: asleep === true }" aria-hidden="true"></span>
+        </div>
         <div class="persona-info">
           <b>{{ botName }}</b>
           <span class="persona-state">{{ sleepText }}</span>
         </div>
       </div>
 
-      <section class="block">
-        <p class="label">心绪</p>
+      <section class="block mood-card">
+        <p class="label">此刻心境</p>
         <p class="value mood">
-          <span v-if="moodText" class="mood-dot" aria-hidden="true"></span><span v-if="moodText">{{ moodText }}</span>
-          <span v-else class="empty">—</span>
+          <template v-if="moodText">“{{ moodText }}”</template>
+          <span v-else class="empty">—（此刻静悄悄的）</span>
         </p>
       </section>
 
       <section class="block">
-        <p class="label">挂心事 <span class="count">×{{ worries.length }}</span></p>
-        <ul v-if="worries.length" class="list">
-          <li v-for="w in worries" :key="w">{{ w }}</li>
+        <p class="label">挂心事 <span class="count">{{ worries.length }} 条提醒</span></p>
+        <ul v-if="worries.length" class="worry-cards">
+          <li v-for="w in worries" :key="w" class="worry-note">{{ w }}</li>
         </ul>
         <p v-else class="empty value">暂无挂心事</p>
       </section>
 
       <section class="block">
-        <p class="label">今天要做什么</p>
-        <ul v-if="planItems.length" class="list plan-list">
-          <li v-for="(p, i) in planItems" :key="i" :class="{ 'is-done': p.done }">
-            <span v-if="p.time" class="plan-time">{{ p.time }}</span>{{ p.activity }}
-            <span v-if="p.done" class="plan-done">已发生</span>
+        <p class="label">今日生活节律</p>
+        <ul v-if="planItems.length" class="timeline-list">
+          <li v-for="(p, i) in planItems" :key="i" class="timeline-item" :class="{ 'is-done': p.done }">
+            <span class="timeline-dot" aria-hidden="true"></span>
+            <div class="timeline-body">
+              <span class="timeline-text">{{ p.activity }}</span>
+              <span class="timeline-meta">
+                <span v-if="p.time" class="plan-time">{{ p.time }}</span>
+                <span v-if="p.done" class="plan-done">已发生</span>
+              </span>
+            </div>
           </li>
         </ul>
         <!-- 生活模块关闭时说明去处在哪开（右栏说明，所有者 2026-11-21 要求） -->
@@ -235,7 +250,7 @@ const sleepText = computed(() => {
 
       <p class="footnote">
         <template v-if="unreachable">状态暂不可得 · 每 10 秒重试</template>
-        <template v-else>每 10 秒刷新</template>
+        <template v-else>微光相随 · 每 10 秒同步</template>
       </p>
     </div>
   </aside>
@@ -243,13 +258,12 @@ const sleepText = computed(() => {
 
 <style scoped>
 /* ============================================================
-   「灯下」右栏：一张浮起来的卡片（此刻 · 她）
-   —— 卡片不描边，靠亮度分层；左上角一团极淡的暖光 = 台灯照着
+   Stitch 暖纸伴读右栏：浮动陪伴卡片（此刻 · 她）
    ============================================================ */
 .rail {
-  padding: var(--space-3) 22px;
+  padding: 20px 20px 24px;
   border-left: 1px solid var(--line);
-  background: var(--paper);
+  background: var(--paper-soft);
   overflow: auto;
 }
 
@@ -258,12 +272,11 @@ const sleepText = computed(() => {
   overflow: hidden;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: 20px 20px 18px;
-  box-shadow: var(--shadow);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: var(--shadow-float);
 }
 
-/* 灯：唯一允许的渐变，是光源不是装饰 */
 .now-card::before {
   content: "";
   position: absolute;
@@ -276,70 +289,141 @@ const sleepText = computed(() => {
   position: relative;
 }
 
-.rail-title {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  font-size: 19px;
-  letter-spacing: 0.16em;
-  color: var(--ink-strong);
-}
-
-/* 她：头像带一圈琥珀细光 */
-.persona {
+.rail-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 16px 0 18px;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rail-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  color: var(--mist-3);
+}
+
+.rail-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--olive);
+}
+
+.rail-live.off {
+  color: var(--mist-3);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* 她：居中暖灯肖像 + 状态胶囊 */
+.persona {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  margin: 18px 0 20px;
+}
+
+.avatar-wrap {
+  position: relative;
+  padding: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  box-shadow: var(--ring);
 }
 
 .persona-avatar {
-  width: 54px;
-  height: 54px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
+  object-fit: cover;
   display: block;
-  box-shadow: var(--ring);
+}
+
+.presence-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--olive);
+  border: 2px solid var(--card);
+}
+
+.presence-badge.asleep {
+  background: var(--mist-3);
+}
+
+.persona-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }
 
 .persona-info b {
   display: block;
   font-family: var(--font-serif);
-  font-weight: 500;
-  font-size: 16px;
-  letter-spacing: 0.16em;
+  font-weight: 600;
+  font-size: 19px;
+  letter-spacing: 0.14em;
   color: var(--warm);
 }
 
 .persona-state {
-  font-size: 12px;
-  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--warm-soft);
+  border: 1px solid color-mix(in srgb, var(--warm) 22%, transparent);
+  font-size: 11.5px;
+  color: var(--warm);
 }
 
 .block {
-  padding: 15px 0;
+  padding: 15px 0 0;
+  margin-top: 15px;
   border-top: 1px solid var(--line);
 }
 
-.persona + .block {
+.mood-card {
+  margin-top: 0;
+  padding: 14px 16px;
   border-top: none;
-  padding-top: 0;
+  border-radius: 14px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
 }
 
 .label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin: 0 0 9px;
   color: var(--mist-3);
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.16em;
 }
 
 .count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   letter-spacing: 0;
+  color: var(--mist-3);
 }
 
-/* 心绪：她的声音用衬线 */
+/* 心绪：她的声音用衬线引用 */
 .value {
   margin: 0;
   font-size: 13px;
@@ -347,74 +431,116 @@ const sleepText = computed(() => {
 
 .mood {
   font-family: var(--font-serif);
-  font-size: 15.5px;
-  line-height: 1.9;
-  color: var(--warm);
-}
-
-.mood-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 8px;
-  vertical-align: middle;
-  border-radius: 50%;
-  background: var(--warm);
-  opacity: 0.9;
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: var(--ink-strong);
 }
 
 .empty {
   color: var(--mist-3);
 }
 
-/* 挂心事 / 今天要做什么：她的措辞，衬线 */
-.list li {
-  position: relative;
-  margin-top: 4px;
-  padding-left: 15px;
-  font-family: var(--font-serif);
-  font-size: 14.5px;
-  line-height: 1.95;
-  color: var(--ink-2);
+/* 挂心事：柔和便笺小卡 */
+.worry-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.list li::before {
+.worry-note {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+/* 今日生活节律：纵向微光时间线 */
+.timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+  padding-left: 16px;
+}
+
+.timeline-list::before {
   content: "";
   position: absolute;
-  left: 0;
-  top: 12px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--warm);
-  opacity: 0.55;
+  left: 4px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--line-strong);
 }
 
-/* 日程条目（设计稿六）：时间等宽小字；已发生=整条降饱和 + 琥珀小标注
-   （与提示词渲染口径 `- HH:MM 事项（已发生）` 对齐） */
+.timeline-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.timeline-dot {
+  position: absolute;
+  left: -15px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 1.5px solid var(--card);
+}
+
+.timeline-item.is-done .timeline-dot {
+  background: var(--olive);
+  opacity: 0.7;
+}
+
+.timeline-body {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.timeline-text {
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+}
+
+.timeline-item.is-done .timeline-text {
+  color: var(--mist-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--mist-3) 50%, transparent);
+}
+
+.timeline-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
 .plan-time {
-  margin-right: 6px;
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--mist-3);
 }
 
-.plan-list li.is-done {
-  color: var(--mist-3);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--mist-3) 55%, transparent);
-  text-decoration-thickness: 1px;
-}
-
 .plan-done {
-  margin-left: 6px;
   padding: 0 5px;
   border: 1px solid var(--line-strong);
-  border-radius: 3px;
+  border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 9.5px;
-  letter-spacing: 0.08em;
-  color: var(--accent);
+  color: var(--olive);
   white-space: nowrap;
 }
 

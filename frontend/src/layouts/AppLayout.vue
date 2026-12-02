@@ -50,8 +50,9 @@ const title = computed(() => route.meta.title)
 <style scoped>
 .shell {
   display: grid;
-  grid-template-columns: 208px minmax(0, 1fr) 340px;
+  grid-template-columns: 214px minmax(0, 1fr) 336px;
   height: 100vh;
+  background: var(--paper);
 }
 
 .main-col {
@@ -59,6 +60,7 @@ const title = computed(() => route.meta.title)
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  background: var(--paper);
 }
 
 .topbar {
@@ -66,13 +68,14 @@ const title = computed(() => route.meta.title)
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 58px;
+  height: 60px;
   padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line);
-  background: var(--paper);
+  background: color-mix(in srgb, var(--paper) 88%, var(--card));
+  backdrop-filter: blur(8px);
 }
 
-/* 品牌位：Xunxi · XUNXI */
+/* 品牌位：Xunxi · XUNXI（罗马字；中文名不出现在产品面） */
 .brand {
   display: flex;
   align-items: baseline;
@@ -84,9 +87,9 @@ const title = computed(() => route.meta.title)
 
 .brand b {
   font-family: var(--font-serif);
-  font-weight: 500;
-  font-size: 17px;
-  letter-spacing: 0.2em;
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: 0.18em;
   color: var(--ink-strong);
 }
 
@@ -100,16 +103,15 @@ const title = computed(() => route.meta.title)
 .crumb {
   display: flex;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: 10px;
   min-width: 0;
 }
 
 .crumb-group {
   color: var(--mist-3);
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
   white-space: nowrap;
 }
 
@@ -118,19 +120,20 @@ const title = computed(() => route.meta.title)
 }
 
 .crumb-title {
-  font-size: 20px; /* D48：标题 ≥20px（18px → 20px） */
-  color: var(--ink);
-  letter-spacing: 0.06em;
+  font-size: 19px;
+  color: var(--ink-strong);
+  letter-spacing: 0.05em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* D49：顶栏右侧亮暗切换按钮（贴右，不挤面包屑）
-   S2 设计稿五：🌙/☀️ 图标与文字同排（图标随目标主题互换） */
 .theme-toggle {
   margin-left: auto;
   flex: none;
+  background: var(--card-soft);
+  font-size: 12.5px;
+  padding: 5px 14px;
 }
 
 .theme-ico {

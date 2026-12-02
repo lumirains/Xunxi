@@ -667,6 +667,8 @@ onUnmounted(() => {
 .sessions-page {
   height: 100%;
   min-height: 0;
+  max-width: 1120px;
+  margin: 0 auto;
 }
 
 /* ---- 左列表（占满） ---- */
@@ -676,47 +678,51 @@ onUnmounted(() => {
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  border-radius: 20px;
 }
 
 .list-head {
   flex: none;
   display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--line);
+  background: var(--card);
 }
 
 .list-head h2 {
-  font-size: 20px; /* D48：标题 ≥20px（15px → 20px） */
-  letter-spacing: 0.12em;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  color: var(--ink-strong);
 }
 
-/* 晚安整理按钮（night-plan-life §L1）：既有 .btn 口径 + 列表头内的尺寸对齐 */
+/* 晚安整理按钮 */
 .evening-btn {
-  padding: 1px 10px;
+  padding: 5px 12px;
   font-size: 12px;
   white-space: nowrap;
+  background: var(--card-soft);
 }
 .evening-btn:disabled {
   color: var(--ink-2);
 }
 
-/* 结果 toast：白卡面 + 1px 细线（与 .card 同纸感），固定右下角；三态只换描边/文字色 */
+/* 结果 toast：固定右下角，柔和胶囊大卡 */
 .evening-toast {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
+  right: 20px;
+  bottom: 20px;
   z-index: 80;
   max-width: min(520px, 80vw);
-  padding: 10px 14px;
+  padding: 12px 16px;
   background: var(--card);
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: 16px;
   font-size: 13px;
   line-height: 1.6;
   color: var(--ink);
-  box-shadow: 0 2px 10px rgba(47, 46, 43, 0.12);
+  box-shadow: var(--shadow-float);
   cursor: pointer;
 }
 .evening-toast.ok {
@@ -759,7 +765,7 @@ onUnmounted(() => {
   padding: var(--space-1);
 }
 
-/* 粘性分组头：小字 + 呼吸间距（设计稿一视觉规格；组头颜色 --ink-2 级） */
+/* 粘性分组头 */
 .day-head {
   position: sticky;
   top: 0;
@@ -767,12 +773,14 @@ onUnmounted(() => {
   display: flex;
   align-items: baseline;
   gap: var(--space-1);
-  margin: var(--space-3) 0 4px;
-  padding: 4px 10px 2px;
-  background: var(--card);
+  margin: var(--space-2) 0 6px;
+  padding: 6px 12px 4px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   color: var(--ink-2);
   user-select: none;
 }
@@ -784,7 +792,7 @@ onUnmounted(() => {
 .dh-count {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   letter-spacing: 0.06em;
   color: var(--mist-3);
 }
@@ -792,24 +800,26 @@ onUnmounted(() => {
 .session-item {
   display: block;
   width: 100%;
-  padding: 10px;
-  margin-bottom: 2px;
+  padding: 12px 14px;
+  margin-bottom: 4px;
   border: 1px solid transparent;
-  border-radius: var(--radius-card);
+  border-radius: 14px;
   background: transparent;
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .session-item:hover {
   border-color: var(--line);
+  background: var(--card-soft);
 }
 
 .session-item.selected {
-  border-color: var(--line-strong);
-  background: var(--paper);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: var(--accent-soft);
 }
 
 .session-item.waiting {
@@ -894,7 +904,7 @@ onUnmounted(() => {
   color: var(--ink-2);
 }
 
-/* ---- 详情抽屉（右滑 480px） ---- */
+/* ---- 详情抽屉（右滑 500px） ---- */
 .drawer {
   position: fixed;
   top: 0;
@@ -903,13 +913,14 @@ onUnmounted(() => {
   z-index: 70;
   display: flex;
   flex-direction: column;
-  width: min(480px, 94vw);
-  border-radius: 0;
+  width: min(500px, 94vw);
+  border-radius: 20px 0 0 20px;
   border-top: none;
   border-right: none;
   border-bottom: none;
   border-left: 1px solid var(--line);
-  box-shadow: -12px 0 30px -18px rgba(47, 46, 43, 0.35);
+  background: var(--card);
+  box-shadow: -16px 0 40px -18px rgba(47, 46, 43, 0.28);
 }
 
 .drawer-slide-enter-active,
@@ -1083,36 +1094,40 @@ onUnmounted(() => {
 .user-bubble {
   max-width: 92%;
   margin: 0 0 var(--space-1) 0;
-  padding: var(--space-1) 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  background: var(--paper);
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  border-radius: 16px 16px 4px 16px;
+  background: color-mix(in srgb, var(--accent) 11%, var(--card));
 }
 
 .role-tag {
   margin: 0;
-  font-size: 10px;
-  letter-spacing: 0.2em;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
   color: var(--ink-2);
 }
 
 .msg-text {
   margin: 4px 0 0;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.7;
+  color: var(--ink);
   white-space: pre-wrap; /* 文本保留换行 */
   word-break: break-word;
 }
 
-/* 她说的话（对话视角主阅读面）：陶土竖线 + 衬线（全站非对称消息布局同款） */
+/* 她说的话（对话视角主阅读面）：暖纸卡面 + 衬线 */
 .her-lines {
   margin: var(--space-1) 0 0;
 }
 
 .her-line {
-  padding: 2px 0 2px 14px;
-  border-left: 2px solid var(--warm);
+  padding: 10px 14px;
+  border-radius: 16px 16px 16px 4px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warm);
+  background: var(--card-soft);
 }
 
 .her-line + .her-line {

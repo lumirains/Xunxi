@@ -440,8 +440,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .usage-page {
-  /* S2 设计稿五：工具型页主列 1200 */
   max-width: 1200px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -458,7 +458,7 @@ onBeforeUnmount(() => {
 .head-note {
   margin: 0;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .head-note.err {
@@ -473,65 +473,76 @@ onBeforeUnmount(() => {
 
 .action-note {
   margin: 0;
-  padding: 6px 10px;
+  padding: 10px 14px;
   border: 1px dashed var(--line-strong);
-  border-radius: 4px;
+  border-radius: 14px;
+  background: var(--card-soft);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-1);
+  gap: 12px;
 }
 
 .ucard {
-  padding: 10px 12px;
+  padding: 16px 16px 14px;
+  border-radius: 18px;
 }
 
 .ucard.accent {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--card)), var(--card));
 }
 
 .uc-label {
   margin: 0;
   color: var(--ink-2);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .uc-tag {
   border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  padding: 0 6px;
   font-size: 10px;
+  color: var(--mist-3);
 }
 
 .uc-value {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   font-family: var(--font-mono);
-  font-size: 20px;
-  line-height: 1.3;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink-strong);
+  line-height: 1.25;
 }
 
 .uc-sub {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .spark {
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  height: 28px;
-  margin-top: 6px;
+  gap: 3px;
+  height: 30px;
+  margin-top: 10px;
 }
 
 .spark i {
   flex: 1;
-  min-width: 2px;
+  min-width: 3px;
   height: 100%;
   display: flex;
   align-items: flex-end;
@@ -540,7 +551,8 @@ onBeforeUnmount(() => {
 .spark b {
   display: block;
   width: 100%;
-  min-height: 2px;
+  min-height: 3px;
+  border-radius: 999px;
   background: var(--line-strong);
 }
 
@@ -549,51 +561,62 @@ onBeforeUnmount(() => {
 }
 
 .block {
-  padding: var(--space-2);
+  padding: 20px 22px;
 }
 
 .section-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  font-size: 17px;
 }
 
 .btn-sm {
-  padding: 1px 8px;
-  font-size: 11px;
+  padding: 3px 10px;
+  font-size: 11.5px;
 }
 
 .utable {
   width: 100%;
   margin-top: var(--space-2);
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .utable th {
   text-align: left;
-  padding: 4px 8px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--line-strong);
   color: var(--ink-2);
-  font-weight: normal;
-  font-size: 11px;
-  letter-spacing: 0.15em;
+  font-weight: 500;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
 }
 
 .utable td {
-  padding: 6px 8px;
+  padding: 9px 10px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
+  color: var(--ink);
+}
+
+.utable tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .utable .r {
   text-align: right;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .clickable {
   cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.clickable:hover {
+  background: var(--card-soft);
 }
 
 .clickable:hover td {
@@ -606,7 +629,7 @@ onBeforeUnmount(() => {
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -614,7 +637,8 @@ onBeforeUnmount(() => {
 .bd-mask {
   position: fixed;
   inset: 0;
-  background: rgba(47, 46, 43, 0.35);
+  background: color-mix(in srgb, var(--paper) 75%, rgba(0, 0, 0, 0.35));
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -622,10 +646,12 @@ onBeforeUnmount(() => {
 }
 
 .bd-panel {
-  width: min(760px, 92vw);
-  max-height: 80vh;
+  width: min(780px, 92vw);
+  max-height: 82vh;
   overflow: auto;
-  padding: var(--space-2);
+  padding: 22px 24px;
+  border-radius: 22px;
+  box-shadow: var(--shadow-float);
 }
 
 .bd-head {
@@ -637,7 +663,8 @@ onBeforeUnmount(() => {
 }
 
 .bd-head h3 {
-  font-size: 15px;
+  font-size: 17px;
+  color: var(--ink-strong);
 }
 
 .bd-tabs {
@@ -650,6 +677,10 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--space-1);
   margin: var(--space-2) 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
   font-size: 12px;
   color: var(--ink-2);
   flex-wrap: wrap;

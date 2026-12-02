@@ -63,7 +63,8 @@ async function submit(): Promise<void> {
   position: fixed;
   inset: 0;
   z-index: 100; /* Usage.vue 的常驻层是 40，浮层必须盖过一切页面内容 */
-  background: rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, var(--paper) 82%, rgba(0, 0, 0, 0.35));
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -71,54 +72,74 @@ async function submit(): Promise<void> {
 }
 
 .auth-card {
-  width: min(360px, 100%);
+  position: relative;
+  overflow: hidden;
+  width: min(390px, 100%);
   background: var(--card);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 24px 24px 20px;
+  box-shadow: var(--shadow-float);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lamp);
+  pointer-events: none;
+}
+
+.auth-card > * {
+  position: relative;
 }
 
 .auth-title {
   margin: 0;
-  font-size: 15px;
-  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink-strong);
 }
 
 .auth-note {
   margin: 0;
   color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 12.5px;
+  line-height: 1.65;
 }
 
 /* —— 对齐 Settings.vue .field 口径 —— */
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .field > span {
   color: var(--ink-2);
   font-size: 12px;
+  font-weight: 500;
 }
 
 .field input[type='password'] {
   font-family: var(--font-sans);
-  font-size: 13px;
-  padding: 5px 8px;
+  font-size: 13.5px;
+  padding: 9px 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: var(--card);
+  border-radius: 12px;
+  background: var(--card-soft);
   color: var(--ink);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .field input[type='password']:focus {
   outline: none;
   border-color: var(--accent);
+  background: var(--card);
 }
 
 /* 错误文案口径同 Settings.vue .head-note.err */

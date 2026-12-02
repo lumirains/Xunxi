@@ -12,7 +12,7 @@
      打断）时，同一手势窗口内先播 100ms 静音段解锁元素，再回真实 src 重试一次。
      ============================================================ -->
 <template>
-  <div class="abp-row">
+  <div class="abp-row" :class="{ playing: playing }">
     <button
       type="button"
       class="abp-btn"
@@ -34,6 +34,9 @@
         <path d="M2.5 1.5v9l8-4.5z" fill="currentColor" />
       </svg>
     </button>
+    <span class="abp-wave" aria-hidden="true">
+      <i v-for="n in 10" :key="n" class="abp-bar" :style="{ '--i': n }"></i>
+    </span>
     <span class="abp-dur">{{ durText }}</span>
     <span v-if="failed" class="abp-err">无法播放</span>
     <!-- 隐藏音频元素（W1：controls 移除、驱动全在按钮）；preload=metadata 取时长 -->
@@ -130,30 +133,70 @@ async function toggle(): Promise<void> {
 .abp-row {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 10px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
 }
 
 .abp-btn {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid var(--line);
+  border: none;
   border-radius: 999px;
-  background: var(--card);
-  color: var(--ink);
+  background: var(--accent);
+  color: var(--card);
   cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.abp-btn:hover:not(:disabled) {
+  transform: scale(1.05);
 }
 
 .abp-btn.playing {
-  color: var(--warm);
+  background: var(--warm);
 }
 
 .abp-btn:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+.abp-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+}
+
+.abp-bar {
+  display: block;
+  width: 2.5px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 52%, transparent);
+  transition: height 0.18s ease, background-color 0.18s ease;
+}
+
+.abp-bar:nth-child(2n) { height: 11px; }
+.abp-bar:nth-child(3n) { height: 14px; }
+.abp-bar:nth-child(5n) { height: 8px; }
+
+.abp-row.playing .abp-bar {
+  background: var(--warm);
+  animation: abp-wave 0.9s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+@keyframes abp-wave {
+  0% { transform: scaleY(0.55); }
+  100% { transform: scaleY(1.15); }
 }
 
 .abp-spin {
@@ -169,6 +212,7 @@ async function toggle(): Promise<void> {
 }
 
 .abp-dur {
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--ink-2);
   letter-spacing: 0.03em;

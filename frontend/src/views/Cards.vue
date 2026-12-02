@@ -94,24 +94,45 @@ onMounted(() => { void load() })
       <p class="head-note" :class="{ err: loadError }">
         <template v-if="loadError">加载失败：{{ loadError }}</template>
         <template v-else-if="loading">读取中…</template>
-        <template v-else>卡片 {{ cards.length }} 张 · 长期事实 {{ facts.length }} 条 · 原料 {{ stagingTotal }} 条</template>
+        <template v-else>记忆卡片 {{ cards.length }} 张 · 稳定知道的事 {{ facts.length }} 条 · 今日暂存 {{ stagingTotal }} 条</template>
       </p>
       <button class="btn" :disabled="loading" @click="load">刷新</button>
     </div>
 
-    <!-- staging 原料分区（顶部）：只有今天（后端已清非当天行） -->
+    <!-- 长期事实参照：稳定知道的事（胶囊芯片化陈列） -->
     <section class="card block">
-      <h2 class="section-title">原料 · staging（今天 remember 记下的候选）</h2>
+      <div class="block-head">
+        <h2 class="section-title-clean">稳定知道的事 · {{ facts.length }}</h2>
+        <span class="block-sub">ACTIVE FACTS · 长期留存</span>
+      </div>
+      <ul v-if="facts.length" class="facts-chips">
+        <li v-for="f in facts" :key="f.key" class="fact-chip">
+          <span class="fact-kind">{{ factKindLabel(f.kind) }}</span>
+          <span class="fact-subject">{{ f.subject === 'other' ? '他' : f.subject === 'self' ? '她' : '我们' }}</span>
+          <span class="fact-body">{{ f.content }}</span>
+        </li>
+      </ul>
+      <p v-else class="empty">还没有长期事实</p>
+    </section>
+
+    <!-- staging 原料分区：只有今天 -->
+    <section class="card block staging-card">
+      <div class="block-head">
+        <h2 class="section-title-clean">今日暂存 · staging</h2>
+        <span class="block-sub">待夜深巩固</span>
+      </div>
       <template v-if="stagingDays.length">
         <div v-for="d in stagingDays" :key="d.day" class="staging-day">
           <p class="staging-day-head">
             <span class="mono">{{ d.day }}</span>
             <span class="count">{{ d.entries.length }} 条</span>
           </p>
-          <ul v-if="d.entries.length" class="staging-list">
+          <ul v-if="d.entries.length" class="staging-grid">
             <li v-for="(e, i) in d.entries" :key="i" class="staging-item">
-              <span class="mono staging-time">{{ fmtClock(e.at) }}</span>
-              <span class="badge">{{ e.source || 'chat' }}</span>
+              <div class="staging-item-top">
+                <span class="mono staging-time">{{ fmtClock(e.at) }}</span>
+                <span class="badge">{{ e.source || 'chat' }}</span>
+              </div>
               <span class="staging-text">{{ e.text }}</span>
             </li>
           </ul>
@@ -121,23 +142,12 @@ onMounted(() => { void load() })
       <p v-else class="empty">今天还没有原料（她还没调用 remember）</p>
     </section>
 
-    <!-- 长期事实参照（所有者 2026-11-18：从页底上移到卡片之前——facts 是她"稳定知道的事"，
-         应当先于逐日卡片被读到，而不是翻完所有卡才在最后遇见） -->
+    <!-- 巩固历史：逐日总览 -->
     <section class="card block">
-      <h2 class="section-title">长期事实 · active（{{ facts.length }}）</h2>
-      <ul v-if="facts.length" class="plain-list">
-        <li v-for="f in facts" :key="f.key" class="fact-row">
-          <span class="badge">{{ factKindLabel(f.kind) }}</span>
-          <span class="badge">{{ f.subject === 'other' ? '他' : f.subject === 'self' ? '她' : '我们' }}</span>
-          <span>{{ f.content }}</span>
-        </li>
-      </ul>
-      <p v-else class="empty">还没有长期事实</p>
-    </section>
-
-    <!-- 巩固历史（15e，并入卡片库）：逐日总览 -->
-    <section class="card block">
-      <h2 class="section-title">巩固历史 · 逐日总览</h2>
+      <div class="block-head">
+        <h2 class="section-title-clean">巩固历史 · 逐日总览</h2>
+        <span class="block-sub">{{ visibleCards.length }} / {{ cards.length }} 日</span>
+      </div>
       <table v-if="cards.length" class="overview-table">
         <thead>
           <tr><th>日期</th><th>来源</th><th>显著度</th><th>事件</th><th>事实</th><th>承诺</th><th>未闭环</th></tr>
@@ -158,13 +168,11 @@ onMounted(() => { void load() })
     </section>
 
     <!-- 卡片逐张 -->
-    <!-- 卡片（默认近七天 · 2026-11-21 所有者） -->
     <div class="cards-window-head">
-      <button class="btn btn-sm" @click="expanded = !expanded">
-        {{ expanded ? '收起，只看近七天' : `查看更多（还有 ${hiddenCount} 张更早的）` }}
-      </button>
+      <h2 class="section-title-clean">记忆卡片</h2>
       <span class="hint">{{ expanded ? `全部 ${cards.length} 张` : `近七天 ${visibleCards.length} 张 / 共 ${cards.length} 张` }}</span>
     </div>
+
     <section v-for="c in visibleCards" :key="c.date" class="card block card-item">
       <div class="card-head">
         <h3 class="card-date">{{ c.date }}</h3>
@@ -173,60 +181,65 @@ onMounted(() => { void load() })
         <span v-if="c.range?.from != null && c.range?.to != null" class="range mono">消息 {{ c.range.from }}–{{ c.range.to }}</span>
       </div>
 
-      <template v-if="(c.events ?? []).length">
-        <p class="sub-label">事件</p>
-        <ul class="plain-list">
-          <li v-for="(ev, i) in c.events" :key="i">{{ ev }}</li>
-        </ul>
-      </template>
+      <p v-if="c.mood" class="card-mood">“{{ c.mood }}”</p>
 
-      <template v-if="(c.facts ?? []).length">
-        <p class="sub-label">事实</p>
-        <ul class="plain-list">
-          <li v-for="(f, i) in c.facts" :key="i">
-            <span class="badge">{{ factKindLabel(f.kind) }}</span>
-            <span class="fact-content">{{ f.content }}</span>
-          </li>
-        </ul>
-      </template>
+      <div class="card-sections">
+        <div v-if="(c.events ?? []).length" class="card-sub-box">
+          <p class="sub-label">当天小事</p>
+          <ul class="plain-list">
+            <li v-for="(ev, i) in c.events" :key="i">{{ ev }}</li>
+          </ul>
+        </div>
 
-      <template v-if="(c.promises ?? []).length">
-        <p class="sub-label">承诺</p>
-        <ul class="plain-list">
-          <li v-for="(p, i) in c.promises" :key="i" class="promise-item">
-            <span>{{ p.text }}</span>
-            <span v-if="p.due" class="mono">期限 {{ p.due }}</span>
-            <span class="badge" :class="{ 'badge-accent': p.status && p.status !== 'done' }">{{ p.status || 'pending' }}</span>
-          </li>
-        </ul>
-      </template>
+        <div v-if="(c.facts ?? []).length" class="card-sub-box">
+          <p class="sub-label">记下的事实</p>
+          <ul class="plain-list">
+            <li v-for="(f, i) in c.facts" :key="i">
+              <span class="badge">{{ factKindLabel(f.kind) }}</span>
+              <span class="fact-content">{{ f.content }}</span>
+            </li>
+          </ul>
+        </div>
 
-      <template v-if="(c.open_loops ?? []).length">
-        <p class="sub-label">未闭环</p>
-        <ul class="plain-list">
-          <li v-for="(l, i) in c.open_loops" :key="i">{{ l }}</li>
-        </ul>
-      </template>
+        <div v-if="(c.promises ?? []).length" class="card-sub-box">
+          <p class="sub-label">约定与承诺</p>
+          <ul class="plain-list">
+            <li v-for="(p, i) in c.promises" :key="i" class="promise-item">
+              <span>{{ p.text }}</span>
+              <span v-if="p.due" class="mono">期限 {{ p.due }}</span>
+              <span class="badge" :class="{ 'badge-accent': p.status && p.status !== 'done' }">{{ p.status || 'pending' }}</span>
+            </li>
+          </ul>
+        </div>
 
-      <template v-if="c.mood">
-        <p class="sub-label">心绪</p>
-        <p class="card-mood">{{ c.mood }}</p>
-      </template>
+        <div v-if="(c.open_loops ?? []).length" class="card-sub-box">
+          <p class="sub-label">未完的小事</p>
+          <ul class="plain-list">
+            <li v-for="(l, i) in c.open_loops" :key="i">{{ l }}</li>
+          </ul>
+        </div>
+      </div>
 
       <p v-if="!(c.events ?? []).length && !factCount(c) && !promiseCount(c) && !loopCount(c) && !c.mood" class="empty">
         （这张卡是空的）
       </p>
     </section>
+
+    <div v-if="cards.length > 0 && (hiddenCount > 0 || expanded)" class="cards-footer">
+      <button class="btn" @click="expanded = !expanded">
+        {{ expanded ? '收起，只看近七天' : `查看更多历史卡片（还有 ${hiddenCount} 张）` }}
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .cards-page {
-  /* S2 设计稿五：阅读型页主列 1040（原 760——P1-5 大屏空白） */
   max-width: 1040px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .page-head {
@@ -239,7 +252,7 @@ onMounted(() => { void load() })
 .head-note {
   margin: 0;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .head-note.err {
@@ -247,9 +260,73 @@ onMounted(() => { void load() })
 }
 
 .block {
-  padding: var(--space-2);
+  padding: 20px 22px;
 }
 
+.block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.section-title-clean {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink-strong);
+  letter-spacing: 0.04em;
+}
+
+.block-sub {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--mist-3);
+}
+
+/* 稳定知道的事：暖纸胶囊芯片 */
+.facts-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fact-chip {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 14px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.fact-kind {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warm-soft);
+  color: var(--warm);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.fact-subject {
+  font-size: 11px;
+  color: var(--mist-3);
+}
+
+.fact-body {
+  color: var(--ink);
+}
+
+/* 今日暂存 */
 .staging-day + .staging-day {
   margin-top: var(--space-2);
 }
@@ -258,7 +335,7 @@ onMounted(() => { void load() })
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  margin: 0 0 4px;
+  margin: 0 0 8px;
 }
 
 .mono {
@@ -267,68 +344,97 @@ onMounted(() => { void load() })
   color: var(--ink-2);
 }
 
-.count {
-  color: var(--ink-2);
-  font-size: 11px;
+.count,
+.hint {
+  color: var(--mist-3);
+  font-size: 12px;
+}
+
+.staging-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
 }
 
 .staging-item {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  padding: 4px 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
   font-size: 13px;
+  line-height: 1.6;
+}
+
+.staging-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .staging-time {
-  flex: none;
+  color: var(--accent);
 }
 
 .staging-text {
-  flex: 1;
-  min-width: 0;
+  color: var(--ink);
 }
 
+/* 巩固历史表 */
 .overview-table {
   width: 100%;
-  margin-top: var(--space-2);
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .overview-table th {
   text-align: left;
-  padding: 4px 8px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--line-strong);
-  color: var(--ink-2);
+  color: var(--mist-3);
   font-weight: normal;
   font-size: 11px;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.12em;
 }
 
 .overview-table td {
-  padding: 6px 8px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--line);
 }
 
-.overview-table .mono {
-  font-size: 11px;
+.overview-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
-.card-item + .card-item {
-  margin-top: 0;
+/* 逐日卡片 */
+.cards-window-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.card-item {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .card-head {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .card-date {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 20px; /* D48：标题 ≥20px（17px → 20px） */
+  font-size: 20px;
   color: var(--ink-strong);
 }
 
@@ -341,23 +447,46 @@ onMounted(() => { void load() })
   margin-left: auto;
 }
 
+.card-mood {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border-left: 3px solid var(--warm);
+  background: var(--card-soft);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-strong);
+}
+
+.card-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.card-sub-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+}
+
 .sub-label {
-  margin: var(--space-2) 0 4px;
-  color: var(--ink-2);
-  font-size: 11px;
-  letter-spacing: 0.25em;
+  margin: 0 0 8px;
+  color: var(--warm);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
 }
 
 .plain-list li {
-  padding: 3px 0;
+  padding: 4px 0;
   font-size: 13px;
+  line-height: 1.65;
   display: flex;
   align-items: baseline;
-  gap: var(--space-1);
-}
-
-.plain-list li::before {
-  content: none;
+  gap: 8px;
 }
 
 .fact-content,
@@ -370,37 +499,25 @@ onMounted(() => { void load() })
   min-width: 0;
 }
 
-.card-mood {
-  margin: 0;
-  padding: 6px 10px;
-  border-left: 2px solid var(--warm);
-  background: var(--paper);
-  font-family: var(--font-serif);
-  font-size: 13px;
-  line-height: 1.9;
+.badge-accent {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
 }
 
-.fact-row span:last-child {
-  flex: 1;
-  min-width: 0;
+.cards-footer {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 10px;
 }
 
 .empty,
 .empty-inline {
-  margin: var(--space-2) 0 0;
-  color: var(--ink-2);
+  margin: 0;
+  color: var(--mist-3);
   font-size: 13px;
 }
 
 .empty-inline {
-  margin: 0;
   font-size: 12px;
-}
-/* 近七天窗口切换（2026-11-21） */
-.cards-window-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: var(--space-2) 0;
 }
 </style>

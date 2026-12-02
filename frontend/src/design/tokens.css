@@ -24,49 +24,59 @@
 /* ---- 颜色组 · 晨纸（亮，默认）---- */
 :root {
   color-scheme: light;     /* 原生控件（select 下拉/滚动条/勾选框）随主题着色 */
-  --paper:#F4EFE4;         /* 亚麻纸底 */
-  --card:#FFFDF7;          /* 卡面（暖白，非纯白） */
-  --ink:#38312A;           /* 主字 · 咖啡墨 */
-  --ink-2:#6B6153;         /* 次字 */
-  --mist-3:#9A9080;        /* 三级字 / 标签 */
-  --line:#E8DFCC;          /* 细线 */
-  --line-strong:#D6CAB1;   /* 强调线 */
-  --accent:#A9701F;        /* 琥珀 · 交互（压深一档保对比） */
-  --ink-strong:#2A241D;    /* 强对比字 */
-  --warm:#A85F3C;          /* 陶土 · 她的颜色 */
-  --olive:#5E6B37;         /* 苔绿 · 正向 */
-  --gold:#8A6E22;          /* 麦金 · 稀有 */
-  --grain-op:.05;          /* 纸纹浓度 */
-  --shadow:0 1px 2px rgba(92,70,44,.05), 0 12px 30px -18px rgba(92,70,44,.30);
-  --lamp:radial-gradient(58% 58% at 26% 0%, rgba(168,95,60,.07), transparent 72%);
-  --ring:0 2px 8px rgba(120,95,60,.18);
+  --paper:#F6F1E7;         /* 亚麻暖纸底 */
+  --paper-soft:#EFE9DC;    /* 侧栏 / 轻次级底 */
+  --card:#FFFDF9;          /* 卡面（温润象牙白，非纯白） */
+  --card-soft:#FBF6EE;     /* 轻质内嵌卡片底 */
+  --ink:#2E2721;           /* 主字 · 深咖啡墨（提对比） */
+  --ink-2:#52483D;         /* 次字（提对比，不发灰） */
+  --mist-3:#736759;        /* 三级字 / 标签（清晰可读） */
+  --line:#E2D7C3;          /* 细线 */
+  --line-strong:#CCBFA6;   /* 强调线 */
+  --accent:#A6631E;        /* 琥珀暖灯 · 交互主色 */
+  --accent-soft:rgba(166,99,30,.12);
+  --ink-strong:#1F1A15;    /* 强对比字 */
+  --warm:#A45537;          /* 陶土 · 她的颜色 */
+  --warm-soft:rgba(164,85,55,.11);
+  --olive:#54663A;         /* 苔绿 · 正向 */
+  --gold:#82671D;          /* 麦金 · 稀有 */
+  --grain-op:.04;          /* 纸纹浓度 */
+  --shadow:0 1px 2px rgba(92,70,44,.05), 0 12px 32px -18px rgba(92,70,44,.22);
+  --shadow-float:0 4px 16px -4px rgba(92,70,44,.11), 0 18px 40px -20px rgba(92,70,44,.22);
+  --lamp:radial-gradient(62% 58% at 24% 0%, rgba(166,99,30,.09), transparent 72%);
+  --ring:0 0 0 3px rgba(166,99,30,.14), 0 4px 14px rgba(120,95,60,.16);
 }
 
 :root[data-theme='dark'] {
   /* ---- 颜色组 · 夜（暗，冷底暖点）---- */
   color-scheme: dark;      /* 修：原生 select 闭面/弹层跟浏览器亮色渲染的白块问题 */
-  --paper:#141821;
-  --card:#1B202B;
-  --ink:#E9EDF5;
-  --ink-2:#9AA4B8;
-  --mist-3:#6C7688;
-  --line:#2B3242;
-  --line-strong:#3A4358;
-  --accent:#E3A75C;        /* 琥珀 · 交互（冷底上最亮的一档） */
-  --ink-strong:#F2F5FA;
-  --warm:#CE8A6B;          /* 陶土 · 她的颜色 */
-  --olive:#96A96A;         /* 苔绿 · 正向 */
-  --gold:#E0C684;          /* 麦金 · 稀有 */
-  --grain-op:.035;
-  --shadow:0 1px 0 rgba(255,255,255,.035) inset, 0 18px 40px -24px rgba(0,0,0,.85);
-  --lamp:radial-gradient(58% 58% at 26% 0%, rgba(227,167,92,.11), transparent 72%);
-  --ring:0 0 0 1.5px rgba(227,167,92,.42), 0 0 24px -6px rgba(227,167,92,.40);
+  --paper:#131720;
+  --paper-soft:#171C27;
+  --card:#1B212E;
+  --card-soft:#212838;
+  --ink:#EEF2F9;
+  --ink-2:#B8C3D6;
+  --mist-3:#909CB2;
+  --line:#313A4D;
+  --line-strong:#455068;
+  --accent:#E5AD63;        /* 琥珀 · 交互（冷底上最亮的一档） */
+  --accent-soft:rgba(229,173,99,.15);
+  --ink-strong:#FFFFFF;
+  --warm:#DB987B;          /* 陶土 · 她的颜色 */
+  --warm-soft:rgba(219,152,123,.15);
+  --olive:#A0B473;         /* 苔绿 · 正向 */
+  --gold:#E4CB8C;          /* 麦金 · 稀有 */
+  --grain-op:.03;
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 18px 40px -22px rgba(0,0,0,.85);
+  --shadow-float:0 1px 0 rgba(255,255,255,.045) inset, 0 20px 48px -20px rgba(0,0,0,.90);
+  --lamp:radial-gradient(62% 58% at 24% 0%, rgba(229,173,99,.12), transparent 72%);
+  --ring:0 0 0 2px rgba(229,173,99,.38), 0 0 24px -6px rgba(229,173,99,.40);
 }
 
 /* ---- 字体组（与主题无关，换肤不替换）---- */
 :root {
-  --font-serif: Georgia, 'Noto Serif SC', 'Source Han Serif SC', serif;
-  --font-sans: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-serif: Georgia, 'Source Serif 4', 'Noto Serif SC', 'Source Han Serif SC', serif;
+  --font-sans: 'Noto Sans SC', 'Segoe UI', 'Microsoft YaHei', sans-serif;
   --font-mono: Consolas, 'Cascadia Code', monospace;
 
   /* 间距节奏：8px 基数 */
@@ -75,10 +85,10 @@
   --space-3: 24px;
   --space-4: 32px;
 
-  /* 圆角：小件 6px / 卡片 14px / 胶囊 20px */
-  --radius-card: 6px;
-  --radius-lg: 14px;
-  --radius-pill: 20px;
+  /* 圆角：小件 10px / 卡片 16px / 大卡 20px / 胶囊 999px */
+  --radius-card: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -157,12 +167,13 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 pre { font-family: var(--font-mono); }
 
-/* ---- 全局基底：无渐变，卡片用 1px 细线分层 ---- */
+/* ---- 全局基底：温和纸感卡片与柔和描边 ---- */
 .card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 button {
@@ -172,37 +183,49 @@ button {
 
 /* ---- 基础组件原语 ---- */
 
-/* 按钮：静默描边态；交互高亮用琥珀描边+字，不铺大色块 */
+/* 按钮：温润胶囊描边态；交互高亮用琥珀轻底+琥珀字 */
 .btn {
   appearance: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 4px 14px;
+  padding: 6px 15px;
   background: var(--card);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   color: var(--ink);
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
 }
 
-.btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
 
 .btn:disabled { opacity: 0.5; cursor: default; }
 
-/* 主操作：琥珀描边 + 琥珀字 */
+/* 主操作：琥珀轻底 + 琥珀描边 */
 .btn-accent {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
-/* 徽标：等宽小字 + 细线描边，不上彩色 */
+/* 徽标：等宽小字 + 柔圆角描边 */
 .badge {
-  display: inline-block;
-  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
   border: 1px solid var(--line-strong);
-  border-radius: 3px;
+  border-radius: 999px;
+  background: var(--card-soft);
   color: var(--ink-2);
   font-family: var(--font-mono);
   font-size: 11px;

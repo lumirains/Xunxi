@@ -107,19 +107,22 @@ const impactDot = (e: KernelEvent): boolean =>
       <p class="head-note" :class="{ err: loadError }">
         <template v-if="loadError">加载失败：{{ loadError }}</template>
         <template v-else-if="loading">读取中…</template>
-        <template v-else>最近 {{ eventsList.length }} 条 · {{ liveLabel }}</template>
+        <template v-else>最近 {{ eventsList.length }} 条事件</template>
       </p>
       <div class="head-actions">
-        <span class="live-dot" :class="{ on: sseState === 'connected' }" aria-hidden="true"></span>
+        <span class="live-pill" :class="{ on: sseState === 'connected' }">
+          <i class="live-dot" aria-hidden="true"></i>
+          {{ liveLabel }}
+        </span>
         <button class="btn" :disabled="loading" @click="load">刷新</button>
       </div>
     </div>
 
-    <section class="card">
+    <section class="card events-card">
       <ul class="event-list">
         <li v-for="(e, i) in eventsList" :key="`${e.ts ?? 0}-${i}`" class="event-item">
           <span class="ev-time">{{ displayTime(e.ts) }}</span>
-          <span class="badge">{{ kindLabel(e.kind) }}</span>
+          <span class="badge ev-kind">{{ kindLabel(e.kind) }}</span>
           <span class="ev-source">{{ e.source || '—' }}</span>
           <span v-if="impactDot(e)" class="ev-impact" title="impact≠0" aria-hidden="true"></span>
           <span class="ev-summary" :class="{ muted: !String(e.text ?? '').trim() }">{{ summaryOf(e) }}</span>
@@ -132,8 +135,8 @@ const impactDot = (e: KernelEvent): boolean =>
 
 <style scoped>
 .events-page {
-  /* S2 设计稿五：列表页随容器（原 760 cap 删——P1-5） */
-  max-width: none;
+  max-width: 1120px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -149,7 +152,7 @@ const impactDot = (e: KernelEvent): boolean =>
 .head-note {
   margin: 0;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .head-note.err {
@@ -159,33 +162,55 @@ const impactDot = (e: KernelEvent): boolean =>
 .head-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 10px;
 }
 
-/* 实时指示点：连上=陶橙常亮，断=灰 */
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.live-pill.on {
+  color: var(--olive);
+  border-color: color-mix(in srgb, var(--olive) 32%, var(--line));
+}
+
 .live-dot {
   display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--line-strong);
+  background: var(--mist-3);
 }
 
-.live-dot.on {
-  background: var(--accent);
+.live-pill.on .live-dot {
+  background: var(--olive);
 }
 
-.card {
-  padding: var(--space-1) var(--space-2);
+.events-card {
+  padding: 8px 18px;
 }
 
 .event-item {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  padding: 7px 0;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 6px;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
+  transition: background-color 0.14s ease;
+}
+
+.event-item:hover {
+  background: var(--card-soft);
+  border-radius: 10px;
 }
 
 .event-item:last-child {
@@ -194,17 +219,21 @@ const impactDot = (e: KernelEvent): boolean =>
 
 .ev-time {
   flex: none;
-  width: 118px;
-  color: var(--ink-2);
+  width: 120px;
+  color: var(--mist-3);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
+}
+
+.ev-kind {
+  flex: none;
 }
 
 .ev-source {
   flex: none;
-  width: 44px;
+  width: 54px;
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 11.5px;
   font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -213,16 +242,16 @@ const impactDot = (e: KernelEvent): boolean =>
 
 .ev-impact {
   flex: none;
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--warm);
-  align-self: center;
 }
 
 .ev-summary {
   flex: 1;
   min-width: 0;
+  color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
